@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SourceFuse Compliance Tracker</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f5f5f5; padding: 20px; }
+        .container { max-width: 1900px; margin: 0 auto; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .header { background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%); color: white; padding: 25px 30px; display: flex; align-items: center; justify-content: space-between; }
+        .header-left { display: flex; align-items: center; gap: 20px; }
+        .logo { height: 50px; }
+        .header-title h1 { font-size: 24px; margin-bottom: 5px; }
+        .header-title p { font-size: 14px; opacity: 0.9; }
+        .current-month { font-size: 16px; font-weight: 600; opacity: 0.95; }
+        .tabs { display: flex; background: #f8f9fa; border-bottom: 2px solid #ddd; overflow-x: auto; }
+        .tab { padding: 15px 25px; cursor: pointer; border: none; background: none; font-size: 15px; font-weight: 600; color: #666; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -3px; }
+        .tab:hover { background: #e9ecef; }
+        .tab.active { color: #e63946; background: white; border-bottom: 3px solid #e63946; }
+        .dashboard { padding: 20px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
+        .card { padding: 20px; border-radius: 8px; color: white; }
+        .card h3 { font-size: 12px; margin-bottom: 10px; opacity: 0.9; text-transform: uppercase; }
+        .card .num { font-size: 36px; font-weight: bold; margin: 5px 0; }
+        .card p { font-size: 11px; opacity: 0.9; margin-top: 5px; }
+        .card.red { background: linear-gradient(135deg, #ff6b6b, #ee5a6f); }
+        .card.yellow { background: linear-gradient(135deg, #ffd93d, #ffb800); color: #333; }
+        .card.blue { background: linear-gradient(135deg, #4dabf7, #339af0); }
+        .card.green { background: linear-gradient(135deg, #51cf66, #37b24d); }
+        .content { padding: 20px; }
+        .controls { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; align-items: center; }
+        .btn { padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600; transition: all 0.3s; }
+        .btn-primary { background: #e63946; color: white; }
+        .btn-primary:hover { background: #d62828; transform: translateY(-1px); }
+        .btn-success { background: #51cf66; color: white; }
+        .btn-success:hover { background: #37b24d; }
+        input, select { padding: 10px; border: 2px solid #ddd; border-radius: 6px; font-size: 14px; }
+        input:focus, select:focus { outline: none; border-color: #e63946; }
+        .month-selector { display: flex; align-items: center; gap: 10px; background: #f8f9fa; padding: 10px 15px; border-radius: 6px; border: 2px solid #e0e0e0; }
+        .month-selector button { padding: 6px 14px; border: none; background: #e63946; color: white; border-radius: 4px; cursor: pointer; font-size: 18px; font-weight: bold; }
+        .month-selector button:hover { background: #d62828; }
+        .month-selector span { font-weight: 600; font-size: 15px; min-width: 150px; text-align: center; color: #333; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; background: white; }
+        thead { background: linear-gradient(135deg, #000000, #1a1a1a); color: white; }
+        th { padding: 12px 8px; text-align: left; font-size: 11px; white-space: nowrap; font-weight: 600; text-transform: uppercase; }
+        td { padding: 10px 8px; border-bottom: 1px solid #eee; font-size: 13px; }
+        tbody tr:hover { background: #f8f9fa; }
+        .badge { padding: 5px 12px; border-radius: 12px; font-size: 11px; font-weight: 600; display: inline-block; }
+        .badge-red { background: #ff6b6b; color: white; }
+        .badge-yellow { background: #ffd93d; color: #333; }
+        .badge-blue { background: #4dabf7; color: white; }
+        .badge-green { background: #51cf66; color: white; }
+        .action-btn { padding: 5px 10px; margin: 2px; border: none; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: 600; transition: all 0.2s; }
+        .action-btn:hover { transform: scale(1.05); }
+        .btn-complete { background: #51cf66; color: white; }
+        .btn-edit { background: #4dabf7; color: white; }
+        .btn-delete { background: #ff6b6b; color: white; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; }
+        .modal.show { display: flex; align-items: center; justify-content: center; }
+        .modal-content { background: white; padding: 30px; border-radius: 10px; width: 90%; max-width: 600px; max-height: 90vh; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.3); }
+        .modal h2 { margin-bottom: 20px; color: #333; font-size: 22px; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #555; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px; border: 2px solid #ddd; border-radius: 6px; font-size: 14px; }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: #e63946; outline: none; }
+        .poc-badge { background: #e7f5ff; color: #1971c2; padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 600; display: inline-block; cursor: help; }
+        .poc-badge:hover { background: #d0ebff; }
+        .month-badge { background: #fff3bf; color: #8b6914; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+        .fy-badge { background: #e7f5ff; color: #1971c2; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+        .empty-msg { text-align: center; padding: 60px 20px; color: #999; font-size: 16px; }
+        .reg-no { font-size: 10px; color: #666; display: block; margin-top: 2px; }
+        .loading { text-align: center; padding: 40px; color: #666; }
+        .notification { position: fixed; top: 20px; right: 20px; padding: 15px 25px; border-radius: 8px; color: white; font-weight: 600; z-index: 1001; animation: slideIn 0.3s ease; }
+        .notification.success { background: #51cf66; }
+        .notification.error { background: #ff6b6b; }
+        .notification.info { background: #4dabf7; }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @media (max-width: 768px) { 
+            .dashboard { grid-template-columns: 1fr 1fr; }
+            .header { flex-direction: column; gap: 15px; }
+            .logo { height: 40px; }
+            table { font-size: 11px; }
+            th, td { padding: 8px 4px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="notificationContainer"></div>
+    
+    <div class="container">
+        <div class="header">
+            <div class="header-left">
+                <svg class="logo" viewBox="0 0 1500 400" xmlns="http://www.w3.org/2000/svg">
+                    <text x="50" y="280" font-family="Arial, sans-serif" font-size="220" font-weight="bold" fill="white">
+                        &lt;/SOURCE<tspan fill="#e63946">FUSE</tspan>&gt;
+                    </text>
+                </svg>
+                <div class="header-title">
+                    <h1>Global Compliance Tracker</h1>
+                </div>
+            </div>
+            <div class="current-month" id="headerMonth"></div>
+        </div>
+        
+        <div class="tabs">
+            <button class="tab active" onclick="changeTab('all')">📊 All</button>
+            <button class="tab" onclick="changeTab('india')">🇮🇳 India</button>
+            <button class="tab" onclick="changeTab('us')">🇺🇸 USA</button>
+            <button class="tab" onclick="changeTab('uk')">🇬🇧 UK</button>
+            <button class="tab" onclick="changeTab('australia')">🇦🇺 Australia</button>
+        </div>
+        
+        <div class="dashboard" id="stats"></div>
+        
+        <div class="content">
+            <div class="controls">
+                <button class="btn btn-primary" onclick="openModal()">➕ Add Task</button>
+                
+                <div class="month-selector">
+                    <button onclick="changeMonth(-1)">◀</button>
+                    <span id="monthDisplay"></span>
+                    <button onclick="changeMonth(1)">▶</button>
+                </div>
+                
+                <select id="filterFY" onchange="render()">
+                    <option value="">All FY</option>
+                    <option value="FY 2024-25">FY 2024-25</option>
+                    <option value="FY 2025-26">FY 2025-26</option>
+                    <option value="FY 2026-27">FY 2026-27</option>
+                </select>
+                
+                <select id="filterStatus" onchange="render()">
+                    <option value="">All Status</option>
+                    <option value="overdue">⚠️ Overdue</option>
+                    <option value="pending">⏳ Pending</option>
+                    <option value="upcoming">📅 Upcoming</option>
+                    <option value="completed">✅ Completed</option>
+                </select>
+                
+                <button class="btn btn-success" onclick="exportCSV()">📥 Export CSV</button>
+                
+                <input type="text" id="search" placeholder="🔍 Search..." style="flex: 1; min-width: 200px;" oninput="render()">
+                
+                <select id="filterPOC" onchange="render()">
+                    <option value="">All POC</option>
+                </select>
+            </div>
+            
+            <div style="overflow-x: auto; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>S.No</th>
+                            <th>Task Name</th>
+                            <th>Registration No.</th>
+                            <th>Country</th>
+                            <th>FY</th>
+                            <th>Authority</th>
+                            <th>Month</th>
+                            <th>Due Date</th>
+                            <th>Frequency</th>
+                            <th>POC</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <h2 id="modalTitle">Add New Task</h2>
+            <form id="taskForm" onsubmit="saveTask(event)">
+                <input type="hidden" id="taskId">
+                <div class="form-group">
+                    <label>Task Name *</label>
+                    <input type="text" id="name" required>
+                </div>
+                <div class="form-group">
+                    <label>Registration No.</label>
+                    <input type="text" id="regNo">
+                </div>
+                <div class="form-group">
+                    <label>Country *</label>
+                    <select id="country" required>
+                        <option value="">Select Country</option>
+                        <option value="india">India</option>
+                        <option value="us">USA</option>
+                        <option value="uk">UK</option>
+                        <option value="australia">Australia</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Financial Year *</label>
+                    <select id="fy" required>
+                        <option value="">Select FY</option>
+                        <option value="FY 2024-25">FY 2024-25</option>
+                        <option value="FY 2025-26">FY 2025-26</option>
+                        <option value="FY 2026-27">FY 2026-27</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Authority</label>
+                    <select id="authority">
+                        <option value="Centre">Centre</option>
+                        <option value="State">State</option>
+                        <option value="Global">Global</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Due Date *</label>
+                    <input type="date" id="date" required>
+                </div>
+                <div class="form-group">
+                    <label>Frequency *</label>
+                    <select id="freq" required>
+                        <option value="">Select Frequency</option>
+                        <option value="Monthly">Monthly</option>
+                        <option value="Quarterly">Quarterly</option>
+                        <option value="Annual">Annual</option>
+                        <option value="Half yearly">Half yearly</option>
+                        <option value="Bi annual">Bi annual</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>POC Email *</label>
+                    <input type="email" id="poc" required placeholder="email@example.com">
+                </div>
+                <div class="form-group">
+                    <label>Remarks</label>
+                    <textarea id="remarks" rows="2" placeholder="Any additional notes..."></textarea>
+                </div>
+                <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+                    <button type="button" class="btn" style="background: #aaa; color: white;" onclick="closeModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="saveBtn">Save Task</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script>
+    // Replace this with your actual Google Apps Script URL
+    const API_URL = "https://script.google.com/macros/s/AKfycbxMHPHlOoHTyqfxav230OdWGYI2y3EE7vEZw__rlq6goA38RMyhSQTKu-J4tvJ6Uhiz/exec";
+    
+    let data = [];
+    let editId = null;
+    let currentTab = 'all';
+    let currentMonth = new Date().getMonth();
+    let currentYear = new Date().getFullYear();
+    
+   // API Helper Functions
+async function apiCall(action, method = 'GET', data = null) {
+    try {
+        let url = `${API_URL}?action=${action}`;
+        
+        // For GET requests with data, add as query parameters
+        if (method === 'GET' && data) {
+            const params = new URLSearchParams();
+            Object.keys(data).forEach(key => {
+                if (data[key] !== undefined && data[key] !== null) {
+                    params.append(key, data[key]);
+                }
+            });
+            url += `&${params.toString()}`;
+        }
+        
+        const options = {
+            method: method,
+            cache: 'no-cache',
+            redirect: 'follow'
+        };
+        
+        // Handle POST requests
+        if (method === 'POST' && data) {
+            const formData = new FormData();
+            Object.keys(data).forEach(key => {
+                if (data[key] !== undefined && data[key] !== null) {
+                    formData.append(key, data[key]);
+                }
+            });
+            options.body = formData;
+        }
+        
+        console.log('API Call:', { url, method, data });
+        
+        const response = await fetch(url, options);
+        
+        // Check if response is OK
+        if (!response.ok) {
+            const errorText = await response.text();
+            throw new Error(`HTTP ${response.status}: ${errorText}`);
+        }
+        
+        // Try to parse JSON
+        const text = await response.text();
+        let result;
+        try {
+            result = JSON.parse(text);
+        } catch (e) {
+            console.warn('Response is not JSON:', text);
+            result = { success: true, data: text };
+        }
+        
+        // Check for error in response
+        if (result.error) {
+            throw new Error(result.error);
+        }
+        
+        return result;
+    } catch (error) {
+        console.error('API Error:', error);
+        showNotification(`API Error: ${error.message}`, 'error');
+        throw error;
+    }
+}
+    
+    async function loadTasks() {
+        try {
+            showNotification('Loading tasks...', 'info');
+            
+            // Build query parameters
+            const params = {};
+            if (currentTab !== 'all') {
+                params.country = currentTab;
+            }
+            
+            if (document.getElementById('filterFY').value) {
+                params.fy = document.getElementById('filterFY').value;
+            } else {
+                // Add month filter only if no FY filter
+                const monthStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+                params.month = monthStr;
+            }
+            
+            if (document.getElementById('filterStatus').value) {
+                params.status = document.getElementById('filterStatus').value;
+            }
+            
+            if (document.getElementById('search').value) {
+                params.search = document.getElementById('search').value;
+            }
+            
+            if (document.getElementById('filterPOC').value) {
+                params.poc = document.getElementById('filterPOC').value;
+            }
+            
+            const tasks = await apiCall('getTasks', 'GET', params);
+            data = Array.isArray(tasks) ? tasks : [];
+            
+            render();
+            updateStats();
+            updatePOCFilter();
+            
+            showNotification(`Loaded ${data.length} tasks successfully!`, 'success');
+        } catch (error) {
+            console.error('Error loading tasks:', error);
+        }
+    }
+    
+    async function updateStats() {
+        try {
+            const params = {};
+            if (currentTab !== 'all') {
+                params.country = currentTab;
+            }
+            
+            if (document.getElementById('filterFY').value) {
+                params.fy = document.getElementById('filterFY').value;
+            } else {
+                const monthStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+                params.month = monthStr;
+            }
+            
+            const stats = await apiCall('getStats', 'GET', params);
+            
+            document.getElementById('stats').innerHTML = `
+                <div class="card red">
+                    <h3>⚠️ Overdue</h3>
+                    <div class="num">${stats.overdue || 0}</div>
+                    <p>Requires immediate attention</p>
+                </div>
+                <div class="card yellow">
+                    <h3>⏳ Pending</h3>
+                    <div class="num">${stats.pending || 0}</div>
+                    <p>Active tasks</p>
+                </div>
+                <div class="card blue">
+                    <h3>✅ Completed</h3>
+                    <div class="num">${stats.completed || 0}</div>
+                    <p>Finished this month</p>
+                </div>
+                <div class="card green">
+                    <h3>📊 Total Tasks</h3>
+                    <div class="num">${stats.total || 0}</div>
+                    <p>All compliance items</p>
+                </div>
+            `;
+        } catch (error) {
+            console.error('Error loading stats:', error);
+        }
+    }
+    
+    async function saveTask(e) {
+        e.preventDefault();
+        
+        const saveBtn = document.getElementById('saveBtn');
+        const originalText = saveBtn.textContent;
+        saveBtn.textContent = 'Saving...';
+        saveBtn.disabled = true;
+        
+        try {
+            const task = {
+                name: document.getElementById('name').value.trim(),
+                regNo: document.getElementById('regNo').value.trim(),
+                country: document.getElementById('country').value,
+                fy: document.getElementById('fy').value,
+                authority: document.getElementById('authority').value,
+                date: document.getElementById('date').value,
+                freq: document.getElementById('freq').value,
+                poc: document.getElementById('poc').value.trim(),
+                remarks: document.getElementById('remarks').value.trim(),
+                done: false
+            };
+            
+            if (!task.name || !task.country || !task.fy || !task.date || !task.freq || !task.poc) {
+                throw new Error('Please fill in all required fields');
+            }
+            
+            if (editId) {
+                task.id = editId;
+                await apiCall('updateTask', 'POST', task);
+                showNotification('Task updated successfully!', 'success');
+            } else {
+                await apiCall('addTask', 'POST', task);
+                showNotification('Task added successfully!', 'success');
+            }
+            
+            closeModal();
+            await loadTasks();
+        } catch (error) {
+            console.error('Error saving task:', error);
+            showNotification('Error: ' + error.message, 'error');
+        } finally {
+            saveBtn.textContent = originalText;
+            saveBtn.disabled = false;
+        }
+    }
+    
+    async function markComplete(id) {
+        if (!confirm("Mark this task as completed?")) return;
+        
+        try {
+            await apiCall('markComplete', 'POST', { id: id });
+            showNotification('Task marked as completed!', 'success');
+            await loadTasks();
+        } catch (error) {
+            console.error('Error marking task as complete:', error);
+            showNotification('Error: ' + error.message, 'error');
+        }
+    }
+    
+    async function deleteTask(id) {
+        if (!confirm("Are you sure you want to delete this task?")) return;
+        
+        try {
+            await apiCall('deleteTask', 'POST', { id: id });
+            showNotification('Task deleted successfully!', 'success');
+            await loadTasks();
+        } catch (error) {
+            console.error('Error deleting task:', error);
+            showNotification('Error deleting task: ' + error.message, 'error');
+        }
+    }
+    
+    // UI Functions (unchanged)
+    function showNotification(message, type = 'info', duration = 3000) {
+        const container = document.getElementById('notificationContainer');
+        const notification = document.createElement('div');
+        notification.className = `notification ${type}`;
+        notification.textContent = message;
+        container.appendChild(notification);
+        
+        setTimeout(() => {
+            notification.style.animation = 'slideIn 0.3s ease reverse';
+            setTimeout(() => notification.remove(), 300);
+        }, duration);
+    }
+    
+    function changeTab(tab) {
+        currentTab = tab;
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        event.target.classList.add('active');
+        loadTasks();
+    }
+    
+    function changeMonth(delta) {
+        currentMonth += delta;
+        if (currentMonth > 11) {
+            currentMonth = 0;
+            currentYear++;
+        } else if (currentMonth < 0) {
+            currentMonth = 11;
+            currentYear--;
+        }
+        updateMonthDisplay();
+        loadTasks();
+    }
+    
+    function updateMonthDisplay() {
+        const monthNames = ["January", "February", "March", "April", "May", "June",
+                           "July", "August", "September", "October", "November", "December"];
+        document.getElementById('monthDisplay').textContent = 
+            `${monthNames[currentMonth]} ${currentYear}`;
+        document.getElementById('headerMonth').textContent = 
+            `📅 ${monthNames[currentMonth]} ${currentYear}`;
+    }
+    
+    function updatePOCFilter() {
+        const filterPOC = document.getElementById('filterPOC');
+        const uniquePOCs = [...new Set(data.map(task => task.poc))].filter(poc => poc);
+        
+        filterPOC.innerHTML = '<option value="">All POC</option>';
+        uniquePOCs.forEach(poc => {
+            const option = document.createElement('option');
+            option.value = poc;
+            option.textContent = poc;
+            filterPOC.appendChild(option);
+        });
+    }
+    
+    function render() {
+        const filteredData = data; // Data already filtered from API
+        const tbody = document.getElementById('tbody');
+        
+        if (filteredData.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="12" class="empty-msg">
+                        📭 No tasks found for the selected filters.<br>
+                        Try changing your filters or add a new task.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+        
+        tbody.innerHTML = filteredData.map((task, index) => {
+            const dueDate = task.date ? new Date(task.date) : null;
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            const taskMonth = dueDate ? monthNames[dueDate.getMonth()] : '-';
+            
+            let statusBadge = '';
+            let statusClass = '';
+            
+            const isDone = task.done === true || task.done === "true" || task.done === "TRUE";
+            
+            if (isDone) {
+                statusBadge = '✅ Completed';
+                statusClass = 'badge-green';
+            } else if (dueDate && dueDate < today) {
+                statusBadge = '⚠️ Overdue';
+                statusClass = 'badge-red';
+            } else if (dueDate && (dueDate - today) / (1000 * 60 * 60 * 24) <= 7) {
+                statusBadge = '📅 Upcoming';
+                statusClass = 'badge-yellow';
+            } else if (dueDate) {
+                statusBadge = '⏳ Pending';
+                statusClass = 'badge-blue';
+            } else {
+                statusBadge = 'No Date';
+                statusClass = 'badge-blue';
+            }
+            
+            return `
+                <tr>
+                    <td>${index + 1}</td>
+                    <td>
+                        <strong>${task.name || 'Unnamed Task'}</strong>
+                        ${task.regNo ? `<span class="reg-no">${task.regNo}</span>` : ''}
+                    </td>
+                    <td>${task.regNo || '-'}</td>
+                    <td>
+                        ${getCountryFlag(task.country)} ${task.country ? task.country.charAt(0).toUpperCase() + task.country.slice(1) : '-'}
+                    </td>
+                    <td><span class="fy-badge">${task.fy || 'Not set'}</span></td>
+                    <td>${task.authority || '-'}</td>
+                    <td><span class="month-badge">${taskMonth}</span></td>
+                    <td>${formatDate(task.date)}</td>
+                    <td>${task.freq || '-'}</td>
+                    <td><span class="poc-badge" title="${task.poc || ''}">${task.poc ? task.poc.split('@')[0] : '-'}</span></td>
+                    <td><span class="badge ${statusClass}">${statusBadge}</span></td>
+                    <td>
+                        ${!isDone ? `<button class="action-btn btn-complete" onclick="markComplete('${task.id}')">✅</button>` : ''}
+                        <button class="action-btn btn-edit" onclick="editTask('${task.id}')">✏️ Edit</button>
+                        <button class="action-btn btn-delete" onclick="deleteTask('${task.id}')">🗑️</button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+    
+    function getCountryFlag(country) {
+        const flags = {
+            'india': '🇮🇳',
+            'us': '🇺🇸',
+            'uk': '🇬🇧',
+            'australia': '🇦🇺'
+        };
+        return flags[country] || '🌐';
+    }
+    
+    function formatDate(dateString) {
+        if (!dateString) return '-';
+        try {
+            const date = new Date(dateString);
+            if (isNaN(date.getTime())) return dateString;
+            return date.toLocaleDateString('en-US', { 
+                year: 'numeric', 
+                month: 'short', 
+                day: 'numeric' 
+            });
+        } catch (e) {
+            return dateString;
+        }
+    }
+    
+    function editTask(id) {
+        const task = data.find(t => t.id === id);
+        if (!task) {
+            showNotification('Task not found!', 'error');
+            return;
+        }
+        
+        editId = id;
+        document.getElementById('modalTitle').textContent = "Edit Task";
+        
+        // Fill form with task data
+        document.getElementById('taskId').value = task.id || '';
+        document.getElementById('name').value = task.name || '';
+        document.getElementById('regNo').value = task.regNo || '';
+        document.getElementById('country').value = task.country || '';
+        document.getElementById('fy').value = task.fy || '';
+        document.getElementById('authority').value = task.authority || 'Centre';
+        
+        if (task.date) {
+            const date = new Date(task.date);
+            if (!isNaN(date.getTime())) {
+                document.getElementById('date').value = date.toISOString().split('T')[0];
+            }
+        }
+        
+        document.getElementById('freq').value = task.freq || 'Monthly';
+        document.getElementById('poc').value = task.poc || '';
+        document.getElementById('remarks').value = task.remarks || '';
+        
+        openModal();
+    }
+    
+    function exportCSV() {
+        if (data.length === 0) {
+            showNotification('No data to export!', 'error');
+            return;
+        }
+        
+        const headers = ['S.No', 'Task Name', 'Registration No', 'Country', 'FY', 
+                       'Authority', 'Due Date', 'Frequency', 'POC', 'Status', 'Remarks'];
+        
+        let csvContent = headers.join(',') + '\n';
+        
+        data.forEach((task, index) => {
+            const isDone = task.done === true || task.done === "true" || task.done === "TRUE";
+            const status = isDone ? 'Completed' : 'Pending';
+            
+            const row = [
+                index + 1,
+                `"${task.name || ''}"`,
+                `"${task.regNo || ''}"`,
+                `"${task.country || ''}"`,
+                `"${task.fy || ''}"`,
+                `"${task.authority || ''}"`,
+                `"${formatDate(task.date)}"`,
+                `"${task.freq || ''}"`,
+                `"${task.poc || ''}"`,
+                `"${status}"`,
+                `"${task.remarks || ''}"`
+            ];
+            csvContent += row.join(',') + '\n';
+        });
+        
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement("a");
+        const url = URL.createObjectURL(blob);
+        link.setAttribute("href", url);
+        link.setAttribute("download", `compliance_tasks_${currentYear}_${currentMonth + 1}.csv`);
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        showNotification(`Exported ${data.length} tasks to CSV`, 'success');
+    }
+    
+    function openModal() {
+        document.getElementById('modal').classList.add('show');
+        if (!editId) {
+            document.getElementById('taskForm').reset();
+            document.getElementById('date').valueAsDate = new Date();
+        }
+    }
+    
+    function closeModal() {
+        document.getElementById('modal').classList.remove('show');
+        editId = null;
+        document.getElementById('modalTitle').textContent = "Add New Task";
+        document.getElementById('taskForm').reset();
+        document.getElementById('taskId').value = '';
+    }
+    
+    // Initialize when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+        updateMonthDisplay();
+        document.getElementById('date').valueAsDate = new Date();
+        loadTasks();
+        
+        // Setup event listeners for filters
+        document.getElementById('filterFY').addEventListener('change', loadTasks);
+        document.getElementById('filterStatus').addEventListener('change', loadTasks);
+        document.getElementById('search').addEventListener('input', debounce(loadTasks, 300));
+        document.getElementById('filterPOC').addEventListener('change', loadTasks);
+    });
+    
+    // Utility function for debouncing
+    function debounce(func, wait) {
+        let timeout;
+        return function executedFunction(...args) {
+            const later = () => {
+                clearTimeout(timeout);
+                func(...args);
+            };
+            clearTimeout(timeout);
+            timeout = setTimeout(later, wait);
+        };
+    }
+    
+    window.onclick = function(event) {
+        const modal = document.getElementById('modal');
+        if (event.target === modal) {
+            closeModal();
+        }
+    }
+</script>
+</body>
+</html>
